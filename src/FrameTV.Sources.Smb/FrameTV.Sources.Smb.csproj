@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FrameTV.Core/FrameTV.Core.csproj" />
+    <ProjectReference Include="../FrameTV.Sources/FrameTV.Sources.csproj" />
+    <PackageReference Include="SMBLibrary" Version="1.5.8.1" Condition="'$(SMBLibraryPath)' == ''" />
+    <Reference Include="SMBLibrary" Condition="'$(SMBLibraryPath)' != ''">
+      <HintPath>$(SMBLibraryPath)</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

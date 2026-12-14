@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0-tizen9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FrameTV.Core/FrameTV.Core.csproj" />
+    <ProjectReference Include="../FrameTV.Sources/FrameTV.Sources.csproj" />
+    <ProjectReference Include="../FrameTV.Sources.Smb/FrameTV.Sources.Smb.csproj" />
+    <Compile Include="../FrameTV.Nui/UiDispatcher.cs" Link="UiDispatcher.cs" />
+    <Compile Include="../FrameTV.Nui/NuiPhotoPresenter.cs" Link="NuiPhotoPresenter.cs" />
+  </ItemGroup>
+</Project>
