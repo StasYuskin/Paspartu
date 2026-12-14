@@ -351,7 +351,7 @@ internal sealed class SettingsPanel : IDisposable
                 return "Removing the active source returns playback to the included paintings.";
             default:
                 subtitle.Text = "Application and artwork information";
-                rows.Add(new("info", "Paspartu", "0.4.1 · Tizen NUI"));
+                rows.Add(new("info", "Paspartu", "0.4.2 · Tizen NUI"));
                 rows.Add(new("museum", "Nature collection", "National Gallery of Art  ↗"));
                 rows.Add(new("info", "Settings artwork", "Paris Street; Rainy Day"));
                 rows.Add(new("info", "Software", "SMBLibrary · LGPL 3"));

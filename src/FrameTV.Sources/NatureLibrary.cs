@@ -100,7 +100,7 @@ public sealed class NatureLibrary : IPhotoSource, IDisposable
         return bytes;
     }
 
-    public async Task RunUpdatesAsync(CancellationToken token)
+    public async Task RunUpdatesAsync(CancellationToken token, Action? unavailable = null)
     {
         // Display the included collection immediately, without waiting for the museum.
         await Task.Delay(TimeSpan.FromSeconds(2), token).ConfigureAwait(false);
@@ -108,7 +108,7 @@ public sealed class NatureLibrary : IPhotoSource, IDisposable
         {
             try { await RefreshIfDueAsync(DateTimeOffset.UtcNow, token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or OperationCanceledException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or OperationCanceledException or UnauthorizedAccessException) { unavailable?.Invoke(); }
             await Task.Delay(TimeSpan.FromMinutes(5), token).ConfigureAwait(false);
         }
     }

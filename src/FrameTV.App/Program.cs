@@ -1,3 +1,4 @@
+using System.Net.NetworkInformation;
 using FrameTV.Core;
 using FrameTV.Sources;
 using FrameTV.Sources.Smb;
@@ -10,6 +11,8 @@ namespace FrameTV.App;
 internal sealed class Program : NUIApplication
 {
     private AppSettings settings = new();
+    private PlaybackOverlay? overlay;
+    private bool watchingNetwork;
     private SettingsPanel? panel;
     private UiDispatcher? dispatcher;
     private NuiPhotoPresenter? presenter;
@@ -48,6 +51,14 @@ internal sealed class Program : NUIApplication
         try { credits = new NaturePhotoSource(natureRoot).Credits; }
         catch (Exception ex) { lastError = "Artwork collection: " + Describe(ex); }
         panel = new SettingsPanel(settings, credits, () => NatureLibrary.Status(natureUpdatesRoot));
+        overlay = new PlaybackOverlay();
+        presenter.FrameShown = overlay.FrameReady;
+        try
+        {
+            NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
+            watchingNetwork = true;
+        }
+        catch (Exception) { /* Source operations also report failures on unsupported runtimes. */ }
         Window.Default.KeyEvent += OnKeyEvent;
         foreground = true;
         try
@@ -84,6 +95,14 @@ internal sealed class Program : NUIApplication
         catch { return false; }
     }
 
+    private void AvailabilityChanged(object? sender, NetworkAvailabilityEventArgs args)
+    {
+        if (!args.IsAvailable) _ = PostUiAsync(() =>
+        {
+            if (foreground && panel?.Editing == false) overlay?.Warn(Notice.Offline);
+        });
+    }
+
     private void OpenSettings(string message)
     {
         if (terminating || !foreground || panel is null) return;
@@ -91,6 +110,7 @@ internal sealed class Program : NUIApplication
         if (!panel.Visible) panel.BeginEdit(settings);
         panel.SetStatus(message);
         panel.Show();
+        overlay?.FrameReady();
     }
 
     private void OnKeyEvent(object? sender, Window.KeyEventArgs e)
@@ -101,6 +121,9 @@ internal sealed class Program : NUIApplication
         if (key is not ("Up" or "Down" or "Left" or "Right" or "Return" or "KP_Enter" or "XF86Back" or "Escape")) return;
         try
         {
+            var result = overlay!.Key(key);
+            if (result == KeyResult.Exit) { Exit(); return; }
+            if (result == KeyResult.Handled) return;
             if (panel.Visible)
             {
                 if (panel.Editing)
@@ -118,7 +141,7 @@ internal sealed class Program : NUIApplication
                     CancelSave();
                     panel.BeginEdit(settings);
                     if (ReadyForPlayback()) { panel.Hide(); RequestPlayback(); }
-                    else Exit();
+                    else overlay.Confirm();
                     return;
                 }
                 if (saving) return;
@@ -156,7 +179,7 @@ internal sealed class Program : NUIApplication
             else if (key is "Return" or "KP_Enter")
                 OpenSettings(lastError.Length == 0 ? string.Empty :
                     "Last source error: " + lastError);
-            else if (key is "XF86Back" or "Escape") Exit();
+            else if (key is "XF86Back" or "Escape") overlay.Confirm();
         }
         catch (Exception ex) { panel.SetStatus("Settings error: " + Describe(ex)); }
     }
@@ -298,7 +321,7 @@ internal sealed class Program : NUIApplication
                 cacheRoot, recursive: draft.IncludeSubfolders);
             int count = (await verification.ListAsync(token).ConfigureAwait(false)).Count;
             if (count == 0 && !diagnostics) throw new InvalidDataException(verification.Diagnostics.EmptyMessage);
-            return "Paspartu 0.4.1 • " + draft.SmbUrl + " • " + verification.Diagnostics.Summary;
+            return "Paspartu 0.4.2 • SMB • " + verification.Diagnostics.Summary;
         }
     }
 
@@ -308,6 +331,7 @@ internal sealed class Program : NUIApplication
         if (terminating || !foreground || panel?.Visible != false || presenter is null || dispatcher is null || configuration is null) return;
         try
         {
+            overlay!.Start();
             AppSettings snapshot = settings.Copy();
             ValidateConnection(snapshot, requireAlbum: true);
             string secret = configuration.ResolveSecret(snapshot);
@@ -325,7 +349,14 @@ internal sealed class Program : NUIApplication
                         new SmbPhotoSource(SmbLocation.Parse(snapshot.SmbUrl), snapshot.SmbUsername, secret,
                             cacheRoot, snapshot.CacheScope(), snapshot.IncludeSubfolders);
                     if (source is NatureLibrary library && snapshot.NatureDailyUpdates)
-                        updates = library.RunUpdatesAsync(updateStop.Token);
+                        updates = library.RunUpdatesAsync(updateStop.Token, () =>
+                        {
+                            _ = PostUiAsync(() =>
+                            {
+                                if (foreground && !token.IsCancellationRequested && panel?.Visible == false)
+                                    overlay.Warn(Notice.Updates);
+                            });
+                        });
                     await dispatcher.InvokeAsync(() =>
                     {
                         token.ThrowIfCancellationRequested();
@@ -338,7 +369,11 @@ internal sealed class Program : NUIApplication
                     var slideshow = new Slideshow(source, presenter,
                         onRecoverableError: ex => _ = PostUiAsync(() =>
                         {
-                            if (!token.IsCancellationRequested) lastError = Describe(ex);
+                            if (token.IsCancellationRequested) return;
+                            lastError = Describe(ex);
+                            if (snapshot.Source != "Nature" && ex is IOException or HttpRequestException
+                                or TimeoutException or System.Net.Sockets.SocketException or OperationCanceledException)
+                                overlay.Warn(Notice.Server);
                         }), shuffleStore: new ShuffleStateFile(
                             Path.Combine(shuffleRoot, snapshot.Source), snapshot.ShuffleScope()));
                     await slideshow.RunAsync(snapshot.Playback(), token).ConfigureAwait(false);
@@ -348,7 +383,9 @@ internal sealed class Program : NUIApplication
                 {
                     await PostUiAsync(() =>
                     {
-                        if (!token.IsCancellationRequested) OpenSettings("Playback error: " + Describe(ex));
+                        if (token.IsCancellationRequested) return;
+                        if (snapshot.Source != "Nature") overlay.Warn(Notice.Server);
+                        OpenSettings("Playback error: " + Describe(ex));
                     }).ConfigureAwait(false);
                 }
                 finally
@@ -420,6 +457,7 @@ internal sealed class Program : NUIApplication
     protected override void OnPause()
     {
         foreground = false;
+        overlay?.Reset();
         CancelSave();
         playback.Stop();
         panel?.EndEditing();
@@ -440,6 +478,8 @@ internal sealed class Program : NUIApplication
     {
         terminating = true;
         foreground = false;
+        if (watchingNetwork) NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged;
+        overlay?.Dispose();
         Window.Default.KeyEvent -= OnKeyEvent;
         CancelSave();
         playback.Dispose();

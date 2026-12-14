@@ -55,6 +55,8 @@ internal sealed class NuiPhotoPresenter : IPhotoPresenter, IDisposable
         return legacyMat ? new Color(0.72f, 0.70f, 0.66f, 1f) : Color.Black;
     }
 
+    internal Action? FrameShown { get; set; }
+
     public async Task ShowAsync(PreparedPhoto photo, CancellationToken token)
     {
         Frame next = await LoadAsync(photo.LocalPath, token).ConfigureAwait(false);
@@ -68,6 +70,7 @@ internal sealed class NuiPhotoPresenter : IPhotoPresenter, IDisposable
                 Frame? old = current;
                 current = next;
                 Release(old);
+                FrameShown?.Invoke();
             }).ConfigureAwait(false);
         }
         catch

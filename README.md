@@ -1,8 +1,8 @@
 # Paspartu for Samsung TV
 
-Paspartu displays 24 included landscape paintings and slideshows from an Immich album or a signed SMB 3.1.1 share. Press OK during playback to open settings. Use Up to reach the tabs, Left and Right to change tabs or options, and Back to return. Source edits are validated on return. Display options save immediately. The app runs in the foreground.
+Paspartu displays 24 included landscape paintings and slideshows from an Immich album or a signed SMB 3.1.1 share. Press OK during playback to open settings. Use Up to reach the tabs, Left and Right to change tabs or options, and Back to return. Source edits are validated on return. Display options save immediately. Back during playback opens an exit prompt. Select Yes to quit or press Back to stay. A network warning closes after eight seconds or with OK or Back. The app runs in the foreground.
 
-This 0.4.1 release contains the production Tizen .NET projects, resources, package locks, dependency source, license notices and build settings. It excludes developer accounts, test devices, private certificates, probes and unrelated platforms.
+This 0.4.2 release contains the production Tizen .NET projects, resources, package locks, dependency source, license notices and build settings. It excludes developer accounts, test devices, private certificates, probes and unrelated platforms.
 
 ## Build
 
